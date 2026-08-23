@@ -1,0 +1,50 @@
+{
+  // The deployment contract major this directory conforms to.
+  "contract": 1,
+
+  // Short identifier for your organization; app and container names derive from it.
+  "orgId": "agentandbot",
+
+  // The one public address of the deployment; the service URLs derive from it.
+  "publicUrl": "https://qm.agentandbot.com",
+
+  // Self-hosted on the operator's own server behind Nginx Proxy Manager. Every
+  // public path is served by the portal container, which fronts web-ui, admin,
+  // and the built-in auth broker on one origin so session cookies never cross
+  // domains. See README.md for the reverse-proxy port map.
+  "target": "docker",
+
+  // One OpenRouter key bills every model; swap or delete to change providers.
+  "modelProvider": "openrouter",
+
+  // First-party services: core (agent runtime), web-ui (chat UI), admin
+  // (operator dashboard), portal (public sign-in front door), auth (built-in
+  // sign-in broker that delivers one-time links). admin is reachable only
+  // through the portal; dropping "auth" switches sign-in to an external OIDC
+  // provider.
+  "services": ["core", "web-ui", "admin", "portal", "auth"],
+
+  "plugins": [],
+
+  "skills": [],
+
+  // Non-secret env overrides, per service.
+  // - HARNESS "pi" runs real agent turns; "mock" fakes them.
+  // - SANDBOX_BACKEND "local" runs agent sandboxes as Docker containers on this
+  //   same server (qm-sbx-* containers); switch to "fly"/"sprites"/
+  //   "smolmachines" for remote sandboxes.
+  // - ADMIN_GRANTS seeds the operator grant at first boot. The principal id is
+  //   the sign-in email itself (the portal's OIDC_PRINCIPAL_CLAIM default is
+  //   "email"), NOT a subject hash — write "<operator-email>:org_admin".
+  // - auth env points sign-in-link delivery at the local SMTP sink in this
+  //   directory until a Resend domain is verified; flip AUTH_EMAIL_TRANSPORT
+  //   to "resend" afterwards.
+  "env": {
+    "core": { "HARNESS": "pi", "SANDBOX_BACKEND": "local", "ADMIN_GRANTS": "<operator-email>:org_admin" },
+    "auth": { "AUTH_EMAIL_TRANSPORT": "smtp", "SMTP_PORT": "2525", "SMTP_TLS": "starttls" }
+  },
+
+  // The Fly app agents execute in when SANDBOX_BACKEND is not local. Unused by
+  // this layer today; kept because `qm sandbox publish` records it.
+  "sandbox": { "app": "agentandbot-sandboxes" }
+}
