@@ -1,184 +1,74 @@
-# qm
+# qm.agentandbot.com
 
-A multiplayer agent harness for work. In Slack and on the web.
+AgentAndBot's **internal agents platform** — a private deployment of
+[qm](https://github.com/yc-software/qm), self-hosted on our own server at
+`https://qm.agentandbot.com`.
 
-![The QM web UI: two concurrent sessions, a sidebar of personal files, crons, keychain, deploys, memory, and skills](./docs/screenshots/web-ui-hero.png)
+- **Internal only.** This instance serves agentandbot internal work and
+  internal agents. The public-facing `agentandbot.com` — the gathering and
+  communication place for company-external agents, written in Elixir — is a
+  separate product in a separate repository.
+- **Self-hosted Docker.** Everything (core, web-ui, admin, portal, auth,
+  Postgres, and every user sandbox) runs as containers on our server behind
+  Nginx Proxy Manager. Not Fly.io.
+- **Upstream-first core.** Development flows from upstream
+  [`yc-software/qm`](https://github.com/yc-software/qm): this fork merges
+  upstream (never rebases) and keeps everything outside
+  [`deploy/layers/agentandbot/`](deploy/layers/agentandbot/) byte-identical.
 
-## Setup
+## Repository layout
 
-Tell your coding agent of choice `Let's deploy https://github.com/yc-software/qm`. From here, it should follow the deployment guide in this repo.
-
-## What is QM?
-
-Most agents are designed like personal assistants. You can make one work for a whole
-company, but it quickly gets complex. QM is designed for startups. Employees each get
-their own isolated workspace and work independently without affecting each other, and
-they can also collaborate with the agent in channels, group messages, and projects.
-
-Each person and each room has its own scoped memory, files, keychain view, permissions,
-crons, web apps, and durable sandbox.
-
-It's built with open source in mind. Pick your own harness and model and switch between
-them — Pi, OpenCode, Codex, and Claude Code all drive the same core, so a deployment
-isn't tied to any single vendor.
-
-## Features
-
-- **Personal and shared scopes.** People customize the agent to be _theirs_, and still
-  work with it collaboratively in Slack channels and projects.
-- **Slack and web.** The same identity and configuration carries between Slack and the
-  web app.
-- **Admin control.** Set org-level configuration, a security posture, and which
-  harnesses and models are available.
-- **Web apps.** Spin up custom internal apps and publish them to the right people.
-- **Shared skills.** Skills are scope-owned and shareable by grant, with admin-gated
-  promotion to the whole org and skill packs imported from git repositories.
-- **Background work.** Crons, watches, and inbound webhooks run work while nobody's
-  watching.
-
-## What you can do with it
-
-- Search internal notes, email, documents, databases, and the web together
-- Retrieve information from your company brain
-- Build internal apps, publish them to the right people, and keep their data current
-- Learn your writing voice from past sends, then triage your inbox on a schedule —
-  labels and reply drafts included
-- Work in an existing repository: run tests, open PRs, monitor CI, check system logs
-- Track a project in a shared channel and post updates and follow-ups
-
-## Architecture
-
-```mermaid
-flowchart LR
-  DB[("Postgres<br/>sessions · memory · queue")]
-
-  subgraph CORE["Headless core"]
-    API["API · identity · policy · scheduler"]
-    LOOP["Agent loop<br/>(Pi, OpenCode, Claude Code)"]
-    API <--> LOOP
-  end
-
-  SBX["Per-scope sandbox<br/>files · tools · logged-in services"]
-
-  DB <--> API
-  LOOP <--> SBX
+```text
+src/ plugins/ cli/ test/ …      upstream qm core — do not edit here;
+                                changes belong in yc-software/qm
+deploy/layers/agentandbot/      OUR layer: config, secrets contract,
+                                sandbox skills, patches, ops docs
 ```
 
-Every turn runs through a central core, which can use a variety of models and harnesses
-to generate the response. A Postgres persistence layer holds user data, session history,
-and other durable state. The agent has a small, fixed tool surface; one of those tools is
-`execute`, which runs commands in the scope's own isolated sandbox — its durable computer,
-where installed tools stay installed. The web UI, the admin panel, and the public portal
-are optional plugins over the core's HTTP API;
-Slack is an optional in-process plugin that core starts
-and supervises through a direct service client.
+The layer is the only place organization-specific code may land:
 
-The core runs TypeScript directly on Node and uses Fastify for HTTP. The Slack plugin
-uses Bolt; the web UI builds with Vite and renders with Lit.
+| File | What it is |
+|------|------------|
+| `qm.config.jsonc` | deployment contract: docker target, all five services, local sandboxes |
+| `.env.example` | secret names (values live in gitignored `.env`) |
+| `patches/` | CLI fix applied after clean installs (see README there) |
+| `smtp-sink.py` | local sign-in-link sink used until Resend domain verification |
+| `README.md` | operator runbook: ports, reverse proxy, sign-in flow, admin grants |
+| `AGENTANDBOT-SURFACE-PLAN.md` | plan: agentandbot messaging surface plugin (next feature) |
 
-The core itself is generic. Everything specific to one company — org config, custom tools
-and skills, sandbox image, infrastructure — lives in a **deployment directory** that the
-[`qm` CLI](./cli/README.md) validates and deploys. Every substrate (harness, session
-store, sandbox, memory) sits behind an interface, so production implementations swap in
-via one wiring file.
+## Operating
 
-## Security and secrets
-
-QM's approach follows local coding agents like OpenCode, Codex, and Claude Code: the
-agent acts as the person it's working for, with their credentials and permissions, and
-everything it does is audited. An org picks one security posture, which narrower scopes
-can only tighten:
-
-- **Strict** — every harness tool call pauses for human approval, except the two
-  no-effect turn enders.
-- **Auto** (default) — a classifier screens provenance-labelled external data and tool
-  results before they reach the model; a deployment can point that at its own screening
-  proxy.
-- **Dangerous** — no content screening, no pauses between tool calls.
-
-The predeclared command policy — approval rules and hard denials for things like
-recursive deletes or destructive SQL — applies in every posture, Dangerous included.
-
-[`SECURITY.md`](./SECURITY.md) has the threat model, the operator assumptions, and the
-known limitations.
-
-## Deploy it for your org
-
-Create an organization-owned deployment repository that depends on `@yc-software/qm`:
+All commands run from `deploy/layers/agentandbot/`:
 
 ```bash
-npm exec --yes --package=@yc-software/qm@latest -- \
-  qm init . --org <slug> --target <fly-or-aws>
-npm install
+npm install                                   # once; then apply patches/ (see layer README)
+QM_BASE_PORT=8084 npm run deploy              # bring the stack up
+npm exec qm -- status                         # what's running
+npm exec qm -- logs [service]                 # tail logs
 ```
 
-Initialization materializes a deployment skill for an agent and walks through
-infrastructure, web sign-in, connector credentials, optional Slack access, deployment,
-and live verification — no source checkout required. Each deployment runs in the
-operator's own cloud account; initialization does not generate or enable deployment CI,
-and this repository has no production deployment workflow. See
-[`deployment.md`](./deployment.md) for the details.
+Port map on the host: core `8084`, portal `8085` (public front door),
+web-ui `8086`, admin `8087`. Nginx Proxy Manager forwards the whole
+`qm.agentandbot.com` origin to portal `8085`; the portal fronts web-ui,
+admin (`/admin/`), and the auth broker (`/idp/`) so sessions stay on one
+domain.
 
-## Contributing
+Sign-in is passwordless one-time links. Until the Resend domain is verified,
+links are delivered by the local SMTP sink — see the
+[layer README](deploy/layers/agentandbot/README.md).
 
-We take contributions as _human-written_ text, not code — see
-[`CONTRIBUTING.md`](./CONTRIBUTING.md). Describe the change you'd like informally in a
-`.txt` or `.md` file in [`adrs/`](./adrs/), and if we're aligned we'll handle the
-implementation. Report vulnerabilities privately — see [`SECURITY.md`](./SECURITY.md),
-not a public issue.
-
-## Customize your instance
-
-The deployment repository above carries config and a sandbox layer, and never needs a
-source checkout. Some organizations want the opposite trade: the whole codebase in one
-place, so engineers and coding agents read core and customizations together, while the
-customizations themselves stay private. For that, keep a **private fork**: a standalone
-private repository whose history begins as a clone of qm and whose core stays identical
-to upstream.
-
-Populate it once, then clone it to work in:
+## Syncing from upstream
 
 ```bash
-gh repo create <org>/qm-private --private
-
-git clone --bare git@github.com:yc-software/qm qm-seed.git
-git -C qm-seed.git push --mirror git@github.com:<org>/qm-private
-rm -rf qm-seed.git
-
-git clone git@github.com:<org>/qm-private
-git -C qm-private remote add upstream git@github.com:yc-software/qm
+git remote add upstream https://github.com/yc-software/qm.git
+git fetch upstream && git merge upstream/main   # merge, never rebase
 ```
 
-Create the private fork with a plain clone, as shown above, and never with GitHub's fork
-feature. The word "fork" here names the concept — a downstream copy that diverges
-deliberately and merges from upstream — not GitHub's Fork button. A GitHub fork inherits
-the visibility of the repository it came from, so a fork of a public repository cannot be
-made private. A GitHub fork also shares one object network with the repository it came
-from, so commits pushed to the fork stay fetchable by SHA from the public side. Many
-organizations disallow forking private repositories as well. A plain clone has none of
-these problems, and it costs one thing: the clone is an ordinary repository, so upstream's
-CI workflows run live in your own account. Expect to supply the secrets those workflows
-need, or disable the ones you do not want running.
+After merging, re-run the layer patch step if `node_modules` was refreshed,
+then redeploy. Fixing something that belongs to everyone? Send it upstream —
+bugs as issues, features as short proposals in their `adrs/` folder.
 
-Everything specific to your organization goes in `deploy/layers/<org>/` — config, sandbox
-tools and skills, plugin images, infrastructure — in the same shape `qm init` produces. See
-[`deploy/layers/README.md`](./deploy/layers/README.md). Core stays byte-identical to
-upstream, which is what keeps merges small.
+## Attribution
 
-Two skills maintain the boundary in both directions. `update-qm` merges upstream qm into
-the private fork and opens the sync PR; `upstream-pr` sends an organization-agnostic fix back to
-qm, cutting the branch from `upstream/main` and checking the outgoing diff, commit
-messages, and screenshots for organization identifiers before it pushes. Nothing under
-`deploy/layers/` ever travels upstream.
-
-## Going deeper
-
-- [`docs/getting-started.md`](./docs/getting-started.md) — first run, end to end
-- [`cli/README.md`](./cli/README.md) — the `qm` CLI and the deployment directory contract
-- [`docs/deploy-directory.md`](./docs/deploy-directory.md) — the deployment directory in full
-- [`.env.example`](./.env.example) — every knob, documented in place
-- [`plugins/`](./plugins) — the surfaces (Slack, web UI, admin, portal)
-
-## License
-
-Except where otherwise noted, QM is available under the [MIT License](./LICENSE).
+Forked from [yc-software/qm](https://github.com/yc-software/qm) — all credit
+for the core harness belongs there; this repository carries our deployment.
