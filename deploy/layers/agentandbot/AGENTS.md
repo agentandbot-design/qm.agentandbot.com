@@ -46,6 +46,9 @@ product outside this repository — do not mix its concerns into qm work.
   `sandbox/`; replace the examples rather than growing around them.
 - Never reference real emails, tokens, or key values in committed files;
   placeholders only.
+- Next feature: agentandbot messaging surface plugin — plan and locked
+  decisions live in [`AGENTANDBOT-SURFACE-PLAN.md`](./AGENTANDBOT-SURFACE-PLAN.md);
+  follow it when implementing.
 
 ## Verification
 
