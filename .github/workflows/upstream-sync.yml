@@ -1,0 +1,80 @@
+name: Upstream sync watch
+
+# Weekly check against yc-software/qm. When upstream/main moves ahead of ours,
+# this opens (or refreshes) a PR that merges upstream into main so a human can
+# review and take what we need. Merge conflicts are reported as an issue instead.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch upstream
+        run: |
+          git config user.name "upstream-sync-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/yc-software/qm.git
+          git fetch upstream main
+
+      - name: How far behind are we?
+        id: behind
+        run: |
+          n=$(git rev-list --count HEAD..upstream/main)
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+          git log --oneline --no-merges HEAD..upstream/main | head -60 > upstream-commits.txt || true
+          cat upstream-commits.txt
+
+      - name: Refresh sync branch and PR
+        if: steps.behind.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COUNT: ${{ steps.behind.outputs.count }}
+        run: |
+          set -euo pipefail
+          BRANCH=chore/upstream-sync
+          TITLE="[upstream-sync] merge yc-software/qm main ($COUNT commits)"
+          git checkout -B "$BRANCH"
+          BODY=$(printf 'Upstream has **%s** new commit(s) on `yc-software/qm:main`.\n\nReview, make sure `deploy/layers/agentandbot/patches/` still applies, then merge.\n\n<details><summary>New upstream commits</summary>\n\n```\n%s\n```\n</details>\n\n_Run #`%s`_ — triggered weekly by `.github/workflows/upstream-sync.yml`.' \
+            "$COUNT" "$(cat upstream-commits.txt)" "${{ github.run_id }}")
+
+          if git merge upstream/main --no-edit; then
+            git push -u origin "$BRANCH" --force-with-lease
+            EXISTING=$(gh pr list --state open --head "$BRANCH" --json number --jq '.[0].number // empty')
+            if [ -n "$EXISTING" ]; then
+              gh pr edit "$EXISTING" --title "$TITLE" --body "$BODY"
+            else
+              gh pr create --base main --head "$BRANCH" --title "$TITLE" --body "$BODY"
+            fi
+            echo "pr ready"
+          else
+            git merge --abort
+            ISSUE_TITLE="[upstream-sync] manual merge required ($COUNT upstream commits)"
+            ISSUE_EXISTING=$(gh issue list --state open --search "$ISSUE_TITLE in:title" --json number --jq '.[0].number // empty')
+            BODY=$(printf 'Automatic merge of `yc-software/qm:main` into `main` hit conflicts.\n\nResolve locally:\n\n```bash\ngit remote add upstream https://github.com/yc-software/qm.git\ngit fetch upstream main\ngit switch main && git merge upstream/main\n# resolve, keep deploy/layers intact, re-run layer checks\n```\n\n<details><summary>Conflicting upstream commits</summary>\n\n```\n%s\n```\n</details>' "$(cat upstream-commits.txt)")
+            if [ -n "$ISSUE_EXISTING" ]; then
+              gh issue comment "$ISSUE_EXISTING" --body "$BODY"
+            else
+              gh issue create --title "$ISSUE_TITLE" --body "$BODY"
+            fi
+          fi
+
+      - name: Nothing to do
+        if: steps.behind.outputs.count == '0'
+        run: echo "main is up to date with yc-software/qm:main"

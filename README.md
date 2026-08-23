@@ -59,14 +59,23 @@ links are delivered by the local SMTP sink — see the
 
 ## Syncing from upstream
 
+A weekly GitHub Action ([`.github/workflows/upstream-sync.yml`](.github/workflows/upstream-sync.yml))
+watches `yc-software/qm:main` every Monday: when it moves ahead, a
+`[upstream-sync]` pull request is opened with the merge ready for review
+(conflicts are reported as an issue instead). Enable Actions on the repo if
+GitHub has them paused.
+
+Manual sync:
+
 ```bash
 git remote add upstream https://github.com/yc-software/qm.git
 git fetch upstream && git merge upstream/main   # merge, never rebase
 ```
 
-After merging, re-run the layer patch step if `node_modules` was refreshed,
-then redeploy. Fixing something that belongs to everyone? Send it upstream —
-bugs as issues, features as short proposals in their `adrs/` folder.
+After taking an update, make sure `deploy/layers/agentandbot/patches/` still
+applies to any refreshed `node_modules`, then redeploy. Fixing something that
+belongs to everyone? Send it upstream — bugs as issues, features as short
+proposals in their `adrs/` folder.
 
 ## Attribution
 

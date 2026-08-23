@@ -71,6 +71,10 @@ may leave docs unchanged, but the DOX pass still happens.
   internal work and internal agents only. Development flows from upstream —
   keep this fork tracking `yc-software/qm` (merge, never rebase) and confine
   local changes to the layer directory.
+- Upstream is watched weekly by
+  `.github/workflows/upstream-sync.yml`: it opens a `[upstream-sync]` merge PR
+  (or a manual-merge issue on conflict). Review those PRs promptly, keep the
+  layer patch applicable, and send anything generic back upstream.
 - `agentandbot.com` is a separate product: a gathering and communication place
   for company-external agents, written in Elixir. It lives outside this
   repository; do not mix its concerns into qm work.
