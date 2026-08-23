@@ -2,6 +2,80 @@
 
 To run and test, see [`README.md`](./README.md).
 
+## DOX framework
+
+DOX is the AGENTS.md hierarchy governing every edit in this repository.
+
+### Core Contract
+
+- AGENTS.md files are binding work contracts for their subtrees.
+- Work products, source materials, instructions, records, assets, and durable
+  docs must stay understandable from the nearest applicable AGENTS.md plus
+  every parent AGENTS.md above it.
+
+### Read Before Editing
+
+1. Read this root AGENTS.md.
+2. Identify every file or folder you expect to touch.
+3. Walk from the repository root to each target path and read every AGENTS.md
+   along the way; follow parent-listed children into their scope.
+4. The nearest AGENTS.md controls local details; parents govern repo-wide
+   rules. A child may narrow but never weaken DOX.
+
+Do not rely on memory — re-read the applicable DOX chain in the current
+session before editing.
+
+### Update After Editing
+
+Every meaningful change requires a DOX pass before the task is done. Update
+the closest owning AGENTS.md when a change affects purpose, scope, ownership,
+durable structure, contracts, workflows, operating rules, required inputs or
+outputs, constraints, side effects, artifacts, or operator preferences about
+behavior, communication, process, organization, or quality. Update parents
+when parent-level structure, ownership, workflow, or a child index changes;
+update children when parent changes alter local rules. Remove stale or
+contradictory text immediately. Small edits that change no behavior or contract
+may leave docs unchanged, but the DOX pass still happens.
+
+### Hierarchy
+
+- This root file is the DOX rail: project-wide instructions, global
+  preferences, durable workflow rules, and the Child DOX Index below.
+- Each child AGENTS.md owns its domain and its own Child DOX Index; each
+  parent explains what its direct children cover and what stays owned by the
+  parent.
+
+### Style
+
+- Keep docs concise, current, operational. Document stable contracts, not
+  diary entries. Broad rules in parents, concrete detail in children. Prefer
+  direct bullets with explicit names; delete stale notes instead of explaining
+  history.
+
+### Closeout
+
+1. Re-check changed paths against the DOX chain.
+2. Update the nearest owning doc plus affected parents/children.
+3. Refresh every affected Child DOX Index.
+4. Remove stale or contradictory text.
+5. Run existing verification when relevant.
+6. Report docs intentionally left unchanged and why.
+
+### User Preferences
+
+- The production deployment is self-hosted Docker on the operator's own server
+  behind Nginx Proxy Manager (`deploy/layers/agentandbot`); not Fly.io.
+- Organization-specific code lives only under `deploy/layers/agentandbot/`.
+- Apply the DOX chain before and after edits in any subtree of this repo.
+
+### Child DOX Index
+
+- [`deploy/layers/agentandbot/AGENTS.md`](deploy/layers/agentandbot/AGENTS.md)
+  — the agentandbot deployment layer: config contracts, sign-in delivery,
+  admin grants, reverse-proxy rules, CLI patch ownership.
+- Root-owned files: `README.md`, `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`,
+  `deployment.md`, `docs/`, `adrs/`.
+
 ## Working on the code
 
 Two habits that keep task-focused changes from scarring the rest of the repo:
