@@ -67,6 +67,13 @@ may leave docs unchanged, but the DOX pass still happens.
   behind Nginx Proxy Manager (`deploy/layers/agentandbot`); not Fly.io.
 - Organization-specific code lives only under `deploy/layers/agentandbot/`.
 - Apply the DOX chain before and after edits in any subtree of this repo.
+- `qm.agentandbot.com` is the internal platform: it serves agentandbot's
+  internal work and internal agents only. Development flows from upstream —
+  keep this fork tracking `yc-software/qm` (merge, never rebase) and confine
+  local changes to the layer directory.
+- `agentandbot.com` is a separate product: a gathering and communication place
+  for company-external agents, written in Elixir. It lives outside this
+  repository; do not mix its concerns into qm work.
 
 ### Child DOX Index
 

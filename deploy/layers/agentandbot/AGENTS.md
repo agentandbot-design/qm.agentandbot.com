@@ -8,10 +8,17 @@ Proxy Manager. This directory is the only home for organization-specific code;
 everything outside `deploy/layers/agentandbot/` is upstream core and stays
 byte-identical to `yc-software/qm`.
 
+This deployment serves agentandbot **internal** work and internal agents only.
+External-agent communication lives on `agentandbot.com`, a separate Elixir
+product outside this repository — do not mix its concerns into qm work.
+
 ## Ownership
 
 - The layer owner is the agentandbot operator; changes here never travel
   upstream (`upstream-pr` skill must not pick this directory up).
+- Upstream sync is pull-only: developments come from `yc-software/qm`
+  (merge, never rebase, via the `update-qm` skill); core outside this layer
+  stays byte-identical to upstream.
 - `.env` holds secret values and is gitignored — it is never committed, never
   printed, never copied into other files.
 - `patches/qm-cli-auth-hostname.patch` is owned here and re-applied after every
